@@ -23,7 +23,7 @@ prerelease's default versions and can be changed when a compatible SDK version
 is required:
 
 ```shell
-cordova plugin add "https://github.com/yjseo29/admob-plus/releases/download/admob-plus-cordova-v3.0.0-alpha.0/admob-plus-cordova-3.0.0-alpha.0.tgz" --variable APP_ID_ANDROID="ca-app-pub-xxx~yyy" --variable APP_ID_IOS="ca-app-pub-xxx~yyy" --variable GMA_NEXT_GEN_VERSION="1.2.1" --variable GMA_IOS_VERSION="13.6.0"
+cordova plugin add "https://github.com/yjseo29/admob-plus/releases/download/admob-plus-cordova-v3.0.0-alpha.9/admob-plus-cordova-3.0.0-alpha.9.tgz" --variable APP_ID_ANDROID="ca-app-pub-xxx~yyy" --variable APP_ID_IOS="ca-app-pub-xxx~yyy" --variable GMA_NEXT_GEN_VERSION="1.7.0" --variable GMA_IOS_VERSION="13.13.0"
 ```
 
 The tarball is only the download format. Cordova extracts it and installs the
@@ -42,7 +42,7 @@ normal plugin directory, including `plugin.xml`, `src`, `www`, `lib`, and `esm`.
 
 ## Android GMA Next-Gen prerelease
 
-This branch uses [GMA Next-Gen SDK 1.2.1][migration-guide] for Android.
+This branch uses [GMA Next-Gen SDK 1.7.0][migration-guide] for Android.
 The Cordova JavaScript bridge and the iOS implementation remain in place. An
 intermediate update to Google Mobile Ads SDK (Legacy) 25.4.0 is not required;
 Android applications can migrate directly from the previous 24.2.0 dependency.
@@ -55,10 +55,10 @@ Android requirements:
 - Kotlin 1.9 or newer
 
 The Android SDK version preference was renamed from `PLAY_SERVICES_VERSION` to
-`GMA_NEXT_GEN_VERSION` and defaults to `1.2.1`:
+`GMA_NEXT_GEN_VERSION` and defaults to `1.7.0`:
 
 ```xml
-<preference name="GMA_NEXT_GEN_VERSION" value="1.2.1" />
+<preference name="GMA_NEXT_GEN_VERSION" value="1.7.0" />
 ```
 
 Next-Gen initialization is performed programmatically with
@@ -89,7 +89,7 @@ Next-Gen support matrix before releasing.
 
 ## iOS Google Mobile Ads SDK 13 prerelease
 
-This branch uses [Google Mobile Ads SDK 13.6.0][ios-release-notes] on iOS while
+This branch uses [Google Mobile Ads SDK 13.13.0][ios-release-notes] on iOS while
 preserving the existing Cordova JavaScript bridge.
 
 iOS requirements:
@@ -100,11 +100,11 @@ iOS requirements:
 - CocoaPods 1.16 or newer
 
 The CocoaPods version can be selected when installing the plugin and defaults
-to the exact tested version, `13.6.0`:
+to the exact version `13.13.0`:
 
 ```shell
 cordova plugin add admob-plus-cordova \
-  --variable GMA_IOS_VERSION=13.6.0
+  --variable GMA_IOS_VERSION=13.13.0
 ```
 
 The Swift bridge uses the SDK 13 async loading APIs and the Swift names

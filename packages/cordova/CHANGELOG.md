@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.0.0-alpha.9](https://github.com/yjseo29/admob-plus/compare/admob-plus-cordova-v3.0.0-alpha.8...admob-plus-cordova-v3.0.0-alpha.9) (2026-12-17)
+
+### Features
+
+* **cordova/android:** update the default `GMA_NEXT_GEN_VERSION` from `1.2.1` to GMA Next-Gen SDK `1.7.0`. Starting with 1.7.0, the SDK collects coarse location for ad requests by default when the app has been granted `ACCESS_COARSE_LOCATION`. Apps that pin `GMA_NEXT_GEN_VERSION` keep their pinned version.
+* **cordova/ios:** update the default `GMA_IOS_VERSION` from `13.6.0` to Google Mobile Ads SDK `13.13.0`. Apps that pin `GMA_IOS_VERSION` keep their pinned version.
+
 # [3.0.0-alpha.0](https://github.com/admob-plus/admob-plus/compare/admob-plus-cordova@2.0.0-alpha.19...admob-plus-cordova@3.0.0-alpha.0) (2026-07-20)
 
 ### BREAKING CHANGES
