@@ -99,6 +99,9 @@ importers:
       pnpm-ftw:
         specifier: 0.0.4
         version: 0.0.4
+      prettier:
+        specifier: ^3.3.3
+        version: 3.3.3
       remark-cli:
         specifier: ^12.0.1
         version: 12.0.1
