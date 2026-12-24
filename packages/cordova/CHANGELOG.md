@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [3.0.0-alpha.10](https://github.com/yjseo29/admob-plus/compare/admob-plus-cordova-v3.0.0-alpha.9...admob-plus-cordova-v3.0.0-alpha.10) (2026-12-25)
+
+### Bug Fixes
+
+* **cordova/android:** keep a single banner slot on rotation. The replacement banner is now loaded off screen and swapped in when its ad arrives; the current banner stays if the load fails. Previously both were attached at once, which doubled the banner area until a load succeeded.
+* **cordova/android:** reload a banner that was rotated while hidden when it is shown again, instead of showing an ad sized for the previous width.
+* **cordova/android:** stop emitting `admob.ad.loadfail` for banner requests that the plugin itself replaced with a newer one.
+
 # [3.0.0-alpha.9](https://github.com/yjseo29/admob-plus/compare/admob-plus-cordova-v3.0.0-alpha.8...admob-plus-cordova-v3.0.0-alpha.9) (2026-12-17)
 
 ### Features

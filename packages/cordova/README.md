@@ -23,7 +23,7 @@ prerelease's default versions and can be changed when a compatible SDK version
 is required:
 
 ```shell
-cordova plugin add "https://github.com/yjseo29/admob-plus/releases/download/admob-plus-cordova-v3.0.0-alpha.9/admob-plus-cordova-3.0.0-alpha.9.tgz" --variable APP_ID_ANDROID="ca-app-pub-xxx~yyy" --variable APP_ID_IOS="ca-app-pub-xxx~yyy" --variable GMA_NEXT_GEN_VERSION="1.7.0" --variable GMA_IOS_VERSION="13.13.0"
+cordova plugin add "https://github.com/yjseo29/admob-plus/releases/download/admob-plus-cordova-v3.0.0-alpha.10/admob-plus-cordova-3.0.0-alpha.10.tgz" --variable APP_ID_ANDROID="ca-app-pub-xxx~yyy" --variable APP_ID_IOS="ca-app-pub-xxx~yyy" --variable GMA_NEXT_GEN_VERSION="1.7.0" --variable GMA_IOS_VERSION="13.13.0"
 ```
 
 The tarball is only the download format. Cordova extracts it and installs the

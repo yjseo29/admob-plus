@@ -64,9 +64,29 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
     private var adSize: AdSize
     private val gravity: Int
     private val offset: Int?
+
+    /** The banner on screen (or, before the first fill, the one waiting to be shown). */
     private var mAdView: AdView? = null
     private var mRelativeLayout: RelativeLayout? = null
-    private var mAdViewOld: AdView? = null
+
+    /**
+     * Replacement for [mAdView] after a rotation. It stays detached until its ad has
+     * loaded and only then takes the place of [mAdView] (see [swapInNextBanner]), so
+     * the layout never holds two banner slots — neither while the load is in flight
+     * nor when it fails. On failure it is kept: the next load() retries into it.
+     */
+    private var mAdViewNext: AdView? = null
+
+    /**
+     * Identifies the latest load request. Starting a new load cancels the previous
+     * one, which the SDK reports as a failure; results carrying an older number are
+     * dropped so that JS does not schedule a retry for a request we replaced ourselves.
+     * UI thread only.
+     */
+    private var loadSeq = 0
+
+    /** Screen width (px) the ad in [mAdView] was requested for; 0 until the first fill. */
+    private var adScreenWidth = 0
 
     /**
      * True when show() was requested before the ad finished loading; the view is
@@ -85,8 +105,10 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
      */
     private var imeAutoHidden = false
 
+    // Reports the replacement while there is one, so callers that reload "if not loaded"
+    // (e.g. when the network comes back) retry a rotation reload that failed.
     override val isLoaded: Boolean
-        get() = mAdView?.getBannerAd() != null
+        get() = (mAdViewNext ?: mAdView)?.getBannerAd() != null
 
     init {
         adSize = buildAdSize(initOpts, ctx.activity)
@@ -98,7 +120,9 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
         if (mAdView == null) {
             mAdView = createBannerView()
         }
-        loadBannerView(mAdView!!)
+        // The screen may have changed since the last request.
+        adSize = buildAdSize(initOpts, plugin.activity)
+        loadBannerView(mAdViewNext ?: mAdView!!)
         ctx.resolve()
     }
 
@@ -107,6 +131,8 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
     }
 
     private fun loadBannerView(adView: AdView) {
+        val seq = ++loadSeq
+        val requestedWidth = currentScreenWidth()
         val requestBuilder = BannerAdRequest.Builder(adUnitId, adSize)
         applyAdRequestOptions(requestBuilder, initOpts)
         adView.loadAd(requestBuilder.build(), object : AdLoadCallback<BannerAd> {
@@ -134,14 +160,9 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
                 }
                 // Next-Gen delivers callbacks on a background thread; view mutations stay on the UI thread.
                 plugin.activity.runOnUiThread {
-                    if (adView !== mAdView) {
-                        removeBannerView(adView)
-                        return@runOnUiThread
-                    }
-                    if (mAdViewOld != null) {
-                        removeBannerView(mAdViewOld!!)
-                        mAdViewOld = null
-                    }
+                    if (seq != loadSeq) return@runOnUiThread // superseded or destroyed
+                    if (adView === mAdViewNext) swapInNextBanner()
+                    adScreenWidth = requestedWidth
                     if (pendingShow) {
                         // A show() arrived while this load was in flight and no hide()
                         // cancelled it since — attach now. Restore visibility too:
@@ -150,6 +171,7 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
                         adView.visibility = View.VISIBLE
                         addBannerView()
                         if (offset == null) applyWrapperInsets()
+                        reloadIfWidthChanged()
                     }
                     runJustBeforeBeingDrawn(adView) {
                         emit(Events.BANNER_SIZE, computeAdSize())
@@ -159,9 +181,42 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
             }
 
             override fun onAdFailedToLoad(adError: LoadAdError) {
-                emit(Events.AD_LOAD_FAIL, adError)
+                plugin.activity.runOnUiThread {
+                    if (seq != loadSeq) return@runOnUiThread // superseded or destroyed
+                    emit(Events.AD_LOAD_FAIL, adError)
+                }
             }
         })
+    }
+
+    /**
+     * Puts the loaded [mAdViewNext] exactly where [mAdView] is. Replacing in place keeps
+     * the slot, layout params and visibility, so a banner hidden by the user or by the
+     * keyboard (see [imeAutoHidden]) stays hidden.
+     */
+    private fun swapInNextBanner() {
+        val next = mAdViewNext ?: return
+        val old = mAdView
+        mAdViewNext = null
+        mAdView = next
+        if (old == null) return
+        next.visibility = old.visibility
+        val parent = getParentView(old)
+        if (parent != null) {
+            val index = parent.indexOfChild(old)
+            val params = old.layoutParams
+            parent.removeViewAt(index)
+            parent.addView(next, index, params)
+        }
+        removeBannerView(old)
+    }
+
+    /** Drops the replacement and any load still in flight for it. */
+    private fun discardNextBanner() {
+        val next = mAdViewNext ?: return
+        loadSeq++
+        mAdViewNext = null
+        removeBannerView(next)
     }
 
     private fun computeAdSize(): Map<String, Any> {
@@ -195,10 +250,13 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
             }
         }
         if (offset == null) applyWrapperInsets()
+        reloadIfWidthChanged()
         ctx.resolve()
     }
 
     override fun showNotLoaded(ctx: ExecuteContext) {
+        // Only the rotation replacement is still loading; the current banner can be shown.
+        if (mAdView?.getBannerAd() != null) return show(ctx)
         // Remember the intent; onAdLoaded attaches the view unless a hide()
         // cancels it first. Still resolves false so callers keep treating the
         // banner as "not visible yet" (the size event reports the real moment).
@@ -370,45 +428,55 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val w = plugin.activity.resources.displayMetrics.widthPixels
+        val w = currentScreenWidth()
         if (w != screenWidth) {
             screenWidth = w
             plugin.activity.runOnUiThread { reloadBannerView() }
         }
     }
 
+    private fun currentScreenWidth() = plugin.activity.resources.displayMetrics.widthPixels
+
+    /**
+     * A rotation while the banner is hidden does not reload it (see [reloadBannerView]),
+     * so once it is visible again its ad may be too wide (clipped) or too narrow. Compares
+     * widths rather than remembering the rotation: turning the device back to the original
+     * orientation before showing needs no new request.
+     */
+    private fun reloadIfWidthChanged() {
+        if (mAdViewNext != null) return // already loading for the current width
+        if (adScreenWidth != 0 && adScreenWidth != currentScreenWidth()) reloadBannerView()
+    }
+
     private fun reloadBannerView() {
         // GONE normally means "hidden by the user" — skip the reload. But a banner
         // auto-hidden by the IME (see imeAutoHidden) is still logically visible and
         // must pick up the new width, e.g. rotating while the keyboard is open.
-        if (mAdView == null || (mAdView!!.visibility == View.GONE && !imeAutoHidden)) return
+        if (mAdView == null) return
+        if (mAdView!!.visibility == View.GONE && !imeAutoHidden) {
+            // A replacement requested before the banner was hidden has the wrong size now.
+            // show() requests a new one if it is still needed (see reloadIfWidthChanged).
+            discardNextBanner()
+            return
+        }
         adSize = buildAdSize(initOpts, plugin.activity)
         if (mAdView!!.parent == null) {
             // Never attached — show() is still waiting for a fill (pendingShow) or the
-            // banner was only load()ed. There is nothing on screen to swap, and attaching
-            // here would put an empty ad slot (plus the consumed-inset padding) on screen;
-            // every further rotation would stack yet another empty AdView, because
-            // mAdViewOld is only cleaned up on a successful load. Re-request with the
-            // recomputed size and let onAdLoaded attach the view when a fill arrives.
+            // banner was only load()ed. There is nothing on screen to replace; re-request
+            // with the recomputed size and let onAdLoaded attach the view.
             loadBannerView(mAdView!!)
             return
         }
-        if (mAdViewOld != null) removeBannerView(mAdViewOld!!)
-        mAdViewOld = mAdView
-        mAdView = createBannerView()
-        loadBannerView(mAdView!!)
-        addBannerView()
-        // The fresh AdView starts VISIBLE; re-evaluate the insets so a banner that
-        // was auto-hidden for the keyboard goes straight back to hidden until the
-        // keyboard closes (the listener alone only fires on the next insets change).
-        if (offset == null) {
-            imeAutoHidden = false
-            applyWrapperInsets()
-        }
+        // Keep the current banner on screen and load the replacement off screen;
+        // onAdLoaded swaps it in. Attaching it here would double the banner area until
+        // the ad arrives, and for good when there is no fill.
+        val next = mAdViewNext ?: createBannerView().also { mAdViewNext = it }
+        loadBannerView(next)
     }
 
     override fun onDestroy() {
         pendingShow = false
+        loadSeq++ // ignore results that arrive after this point
         // The wrapper (with the WebView inside) outlives the banner; make sure the
         // system-bar padding does not linger once the banner is gone.
         if (offset == null) clearWrapperInsets()
@@ -416,10 +484,7 @@ class Banner(ctx: ExecuteContext) : AdBase(ctx) {
             removeBannerView(mAdView!!)
             mAdView = null
         }
-        if (mAdViewOld != null) {
-            removeBannerView(mAdViewOld!!)
-            mAdViewOld = null
-        }
+        discardNextBanner()
         if (mRelativeLayout != null) {
             removeFromParentView(mRelativeLayout)
             mRelativeLayout = null
